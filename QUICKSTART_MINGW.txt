@@ -1,0 +1,343 @@
+# Apex Executor - MinGW Quick Start
+
+## ⚡ 5-Minute Setup (No Visual Studio!)
+
+### Prerequisites
+
+**You need:**
+1. Windows 10/11 (64-bit)
+2. ~2 GB free disk space
+3. Internet connection
+
+**You DON'T need:**
+- ❌ Visual Studio
+- ❌ Any IDE
+- ❌ Administrator privileges
+
+---
+
+## 🚀 Installation Steps
+
+### Step 1: Install MinGW-w64 (2 minutes)
+
+#### Method A: Direct Download (Easiest)
+
+1. **Download MinGW-w64:**
+   ```
+   https://github.com/niXman/mingw-builds-binaries/releases
+   ```
+
+2. **Find the latest release** (scroll down to "Assets")
+   Look for: `x86_64-*-posix-seh-*.7z`
+   
+   Example: `x86_64-13.2.0-release-posix-seh-ucrt-rt_v11-rev1.7z`
+
+3. **Extract to `C:\mingw64`**
+   - Right-click → Extract All
+   - Choose `C:\` as destination
+   - You should have: `C:\mingw64\bin\g++.exe`
+
+4. **Add to PATH:**
+   
+   **Option 1 - Using GUI:**
+   - Press `Win + R`
+   - Type: `sysdm.cpl` and press Enter
+   - Click "Advanced" tab → "Environment Variables"
+   - Under "System variables", find "Path", click "Edit"
+   - Click "New"
+   - Type: `C:\mingw64\bin`
+   - Click "OK" on all dialogs
+   
+   **Option 2 - Using Command Prompt:**
+   ```batch
+   setx PATH "%PATH%;C:\mingw64\bin"
+   ```
+
+5. **Verify installation:**
+   Open a NEW Command Prompt and type:
+   ```batch
+   g++ --version
+   ```
+   You should see: `g++ (GCC) 13.x.x` or similar
+
+#### Method B: Using Winget (Windows 11)
+
+```batch
+winget install GnuWin32.Make
+```
+
+### Step 2: Install CMake (1 minute)
+
+#### Method A: Direct Download
+
+1. Download from: https://cmake.org/download/
+2. Run installer
+3. **IMPORTANT:** Check "Add CMake to system PATH" during installation
+4. Verify: Open new Command Prompt
+   ```batch
+   cmake --version
+   ```
+
+#### Method B: Using Winget
+
+```batch
+winget install Kitware.CMake
+```
+
+### Step 3: Install Git (Optional, 1 minute)
+
+Only needed if you want the WeAreDevs API DLL.
+
+```batch
+# Download from:
+https://git-scm.com/download/win
+
+# OR using winget:
+winget install Git.Git
+```
+
+### Step 4: Build Apex Executor (2 minutes)
+
+```batch
+# Clone repository
+git clone https://github.com/yourusername/apex_executor
+cd apex_executor
+
+# Run automated setup
+setup_mingw.bat
+
+# Wait for build to complete...
+# When done, launch:
+build\bin\ApexExecutor.exe
+```
+
+**That's it!** 🎉
+
+---
+
+## 📝 What Just Happened?
+
+The `setup_mingw.bat` script automatically:
+
+1. ✅ Downloaded ImGui v1.90.5
+2. ✅ Downloaded Luau Engine
+3. ✅ Built Luau with MinGW
+4. ✅ Configured CMake for MinGW
+5. ✅ Compiled Apex Executor with g++
+6. ✅ Created executable in `build\bin\`
+
+**Total size:** ~500 MB (vs ~10+ GB for Visual Studio!)
+
+---
+
+## 🧪 First Script
+
+Once Apex opens:
+
+```lua
+-- Test MinGW build
+print("=== MinGW Build Test ===")
+
+-- Basic execution
+print("Hello from MinGW/GCC!")
+
+-- Test loadstring
+local code = "return 10 + 5"
+local func = loadstring(code)
+print("Loadstring result:", func())
+
+-- Test filesystem
+writefile("mingw_test.txt", "Built with GCC!")
+print("File content:", readfile("mingw_test.txt"))
+
+-- Test environment
+local genv = getgenv()
+genv.mingw_data = "MinGW rocks!"
+print("Environment:", genv.mingw_data)
+
+print("=== All tests passed! ===")
+```
+
+Click **Execute** and see the output!
+
+---
+
+## 🐛 Common Issues
+
+### "g++ is not recognized"
+
+**Fix:**
+```batch
+# Verify MinGW is installed
+dir C:\mingw64\bin\g++.exe
+
+# If file exists, PATH not set correctly
+# Add to PATH:
+setx PATH "%PATH%;C:\mingw64\bin"
+
+# Close and reopen Command Prompt
+g++ --version
+```
+
+### "cmake is not recognized"
+
+**Fix:**
+```batch
+# Re-install CMake and check "Add to PATH"
+# OR manually add:
+setx PATH "%PATH%;C:\Program Files\CMake\bin"
+
+# Close and reopen Command Prompt
+cmake --version
+```
+
+### "mingw32-make not found"
+
+**Fix:**
+```batch
+# Check if make.exe exists
+dir C:\mingw64\bin\make.exe
+
+# If yes, use 'make' instead:
+make -j4
+
+# If no, re-download MinGW:
+https://github.com/niXman/mingw-builds-binaries/releases
+```
+
+### Build fails with errors
+
+**Fix:**
+```batch
+# Clean and rebuild
+cd build
+mingw32-make clean
+cd ..
+rmdir /s /q build
+mkdir build
+cd build
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+mingw32-make -j4
+```
+
+---
+
+## 📊 MinGW vs Visual Studio
+
+| Feature | MinGW | Visual Studio |
+|---------|-------|---------------|
+| Download size | 500 MB | 7-10 GB |
+| Install time | 2 min | 30+ min |
+| Disk space | 1 GB | 15-30 GB |
+| Build speed | ⚡ Fast | ⚡ Fast |
+| IDE included | No | Yes |
+| Free | ✅ | ✅ |
+
+**For Apex Executor:** MinGW is perfect! We only need the compiler.
+
+---
+
+## 🎯 Next Steps
+
+### Load Example Scripts
+
+```batch
+# In Apex UI:
+File → Open → build\bin\scripts\level8_test.lua
+Execute
+```
+
+### Create Your Own Scripts
+
+```lua
+-- my_script.lua
+print("My first Apex script!")
+
+-- Use Level 8 APIs
+local files = listfiles(".")
+for i, file in ipairs(files) do
+    print(i, file)
+end
+```
+
+Save as `.lua` file, then Open in Apex.
+
+### Explore the Code
+
+```
+apex_executor/
+├── src/
+│   ├── main.cpp              # Entry point
+│   ├── ui/
+│   │   └── apex_ui_modern.cpp # Modern UI
+│   └── lua/
+│       └── luau_engine.cpp   # Luau VM
+├── include/
+│   └── (headers)
+└── build/
+    └── bin/
+        └── ApexExecutor.exe  # Your executable!
+```
+
+---
+
+## 💡 Pro Tips
+
+### Faster Builds
+
+```batch
+# Use all CPU cores
+mingw32-make -j8  # For 8-core CPU
+mingw32-make -j4  # For 4-core CPU
+```
+
+### Debug Builds
+
+```batch
+# Build with debug symbols
+cd build
+cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
+mingw32-make
+
+# Use GDB debugger
+gdb bin\ApexExecutor.exe
+```
+
+### Smaller Executable
+
+```batch
+# Strip debug symbols
+strip build\bin\ApexExecutor.exe
+
+# Reduces size from ~3.5 MB to ~2.8 MB
+```
+
+---
+
+## 📚 Learn More
+
+- **MinGW Guide:** See `README_MINGW.txt` for detailed documentation
+- **Architecture:** See `ARCHITECTURE.md` for technical details
+- **Luau Docs:** https://luau-lang.org/
+- **ImGui Docs:** https://github.com/ocornut/imgui
+
+---
+
+## ✨ You're All Set!
+
+**You now have:**
+- ✅ Lightweight C++ compiler (MinGW/GCC)
+- ✅ Apex Executor built and ready
+- ✅ Level 8 Luau environment
+- ✅ Modern UI interface
+
+**Without:**
+- ❌ Visual Studio bloat
+- ❌ Gigabytes of disk space
+- ❌ Long install times
+
+**Enjoy fast, efficient compilation with MinGW!** 🚀
+
+---
+
+**Questions?** Check `README_MINGW.txt` for detailed troubleshooting.

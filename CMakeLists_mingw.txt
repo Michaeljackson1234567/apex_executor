@@ -1,0 +1,243 @@
+cmake_minimum_required(VERSION 3.15)
+project(ApexExecutor VERSION 1.0.0 LANGUAGES CXX)
+
+# C++ Standard
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Output directories
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+
+message(STATUS "Building Apex Executor v${PROJECT_VERSION}")
+message(STATUS "Compiler: ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
+
+# ============================================================================
+# MinGW-specific Configuration
+# ============================================================================
+
+if(MINGW)
+    message(STATUS "Detected MinGW build environment")
+    
+    # Enable static linking for MinGW to avoid DLL dependencies
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libgcc -static-libstdc++")
+    
+    # Windows subsystem
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -mwindows")
+    
+    message(STATUS "MinGW: Static linking enabled")
+endif()
+
+# ============================================================================
+# Find Dependencies
+# ============================================================================
+
+# ImGui - Check for existence
+set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/external/imgui)
+if(NOT EXISTS ${IMGUI_DIR}/imgui.h)
+    message(FATAL_ERROR "ImGui not found at ${IMGUI_DIR}! Run setup_mingw.bat first.")
+endif()
+
+message(STATUS "Found ImGui at ${IMGUI_DIR}")
+
+# Collect ImGui sources
+file(GLOB IMGUI_SOURCES 
+    ${IMGUI_DIR}/*.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp
+)
+
+# Luau - Check for libraries
+set(LUAU_DIR ${CMAKE_SOURCE_DIR}/external/luau)
+if(NOT EXISTS ${LUAU_DIR}/CMakeLists.txt)
+    message(FATAL_ERROR "Luau not found at ${LUAU_DIR}! Run setup_mingw.bat first.")
+endif()
+
+# Find Luau libraries (MinGW uses .a extension for static libraries)
+if(MINGW)
+    set(LUAU_VM_LIB "${LUAU_DIR}/build/libLuau.VM.a")
+    set(LUAU_COMPILER_LIB "${LUAU_DIR}/build/libLuau.Compiler.a")
+    set(LUAU_AST_LIB "${LUAU_DIR}/build/libLuau.Ast.a")
+else()
+    # MSVC uses .lib extension
+    set(LUAU_VM_LIB "${LUAU_DIR}/build/Release/Luau.VM.lib")
+    set(LUAU_COMPILER_LIB "${LUAU_DIR}/build/Release/Luau.Compiler.lib")
+    set(LUAU_AST_LIB "${LUAU_DIR}/build/Release/Luau.Ast.lib")
+endif()
+
+if(NOT EXISTS ${LUAU_VM_LIB})
+    message(WARNING "Luau.VM library not found at ${LUAU_VM_LIB}")
+    message(STATUS "Attempting alternative paths...")
+    
+    # Try Debug build for MSVC
+    if(NOT MINGW)
+        set(LUAU_VM_LIB "${LUAU_DIR}/build/Debug/Luau.VM.lib")
+        set(LUAU_COMPILER_LIB "${LUAU_DIR}/build/Debug/Luau.Compiler.lib")
+        set(LUAU_AST_LIB "${LUAU_DIR}/build/Debug/Luau.Ast.lib")
+    endif()
+    
+    if(NOT EXISTS ${LUAU_VM_LIB})
+        message(FATAL_ERROR "Luau libraries not built! Run setup_mingw.bat to build Luau.")
+    else()
+        message(STATUS "Using Debug Luau libraries")
+    endif()
+endif()
+
+message(STATUS "Found Luau VM: ${LUAU_VM_LIB}")
+message(STATUS "Found Luau Compiler: ${LUAU_COMPILER_LIB}")
+if(EXISTS ${LUAU_AST_LIB})
+    message(STATUS "Found Luau Ast: ${LUAU_AST_LIB}")
+endif()
+
+# WeAreDevs API DLL (optional)
+set(WEAREDEVS_DLL "${CMAKE_SOURCE_DIR}/external/wearedevs_api.dll")
+if(EXISTS ${WEAREDEVS_DLL})
+    message(STATUS "Found WeAreDevs API DLL: ${WEAREDEVS_DLL}")
+    set(HAVE_WEAREDEVS_DLL TRUE)
+else()
+    message(STATUS "WeAreDevs API DLL not found (optional)")
+    set(HAVE_WEAREDEVS_DLL FALSE)
+endif()
+
+# ============================================================================
+# Apex Executor Target
+# ============================================================================
+
+# Collect all source files
+file(GLOB_RECURSE APEX_SOURCES
+    ${CMAKE_SOURCE_DIR}/src/*.cpp
+)
+
+# Exclude old apex_ui.cpp if modern version exists
+list(FILTER APEX_SOURCES EXCLUDE REGEX ".*apex_ui\\.cpp$")
+
+message(STATUS "Source files:")
+foreach(SOURCE ${APEX_SOURCES})
+    message(STATUS "  ${SOURCE}")
+endforeach()
+
+# Create executable
+add_executable(ApexExecutor 
+    ${APEX_SOURCES}
+    ${IMGUI_SOURCES}
+)
+
+# Include directories
+target_include_directories(ApexExecutor PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${IMGUI_DIR}
+    ${IMGUI_DIR}/backends
+    ${LUAU_DIR}/VM/include
+    ${LUAU_DIR}/Compiler/include
+    ${LUAU_DIR}/Common/include
+    ${LUAU_DIR}/Ast/include
+)
+
+# Link libraries
+target_link_libraries(ApexExecutor PRIVATE
+    # Windows libraries
+    d3d11
+    dxgi
+    dxguid
+    dwmapi
+    
+    # Luau libraries
+    ${LUAU_VM_LIB}
+    ${LUAU_COMPILER_LIB}
+)
+
+# Link Luau.Ast if it exists (newer Luau versions split this out)
+if(EXISTS ${LUAU_AST_LIB})
+    target_link_libraries(ApexExecutor PRIVATE ${LUAU_AST_LIB})
+endif()
+
+# ============================================================================
+# Compiler Flags
+# ============================================================================
+
+if(MINGW)
+    target_compile_options(ApexExecutor PRIVATE
+        -Wall              # All warnings
+        -Wextra            # Extra warnings
+        -Wpedantic         # Pedantic warnings
+        -Wno-unused-parameter  # Disable unused parameter warnings (common in ImGui callbacks)
+        -O3                # Optimize for release
+        -march=native      # Optimize for current CPU
+    )
+    
+    # Additional MinGW-specific definitions
+    target_compile_definitions(ApexExecutor PRIVATE
+        UNICODE
+        _UNICODE
+        NOMINMAX           # Prevent Windows.h from defining min/max macros
+        WIN32_LEAN_AND_MEAN  # Reduce Windows.h size
+    )
+    
+elseif(MSVC)
+    target_compile_options(ApexExecutor PRIVATE
+        /W4              # Warning level 4
+        /WX-             # Warnings are not errors
+        /permissive-     # Standards conformance
+        /Zc:__cplusplus  # Correct __cplusplus macro
+        /MP              # Multi-processor compilation
+        /utf-8           # UTF-8 source and execution charset
+    )
+    
+    # Disable specific warnings
+    target_compile_options(ApexExecutor PRIVATE
+        /wd4251          # DLL interface warnings
+        /wd4275          # Non-DLL interface base class
+    )
+    
+    # Windows subsystem
+    set_target_properties(ApexExecutor PROPERTIES
+        WIN32_EXECUTABLE TRUE
+    )
+else()
+    target_compile_options(ApexExecutor PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+endif()
+
+# ============================================================================
+# Post-build commands
+# ============================================================================
+
+# Copy WeAreDevs DLL to output directory if it exists
+if(HAVE_WEAREDEVS_DLL)
+    add_custom_command(TARGET ApexExecutor POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${WEAREDEVS_DLL}"
+        $<TARGET_FILE_DIR:ApexExecutor>
+        COMMENT "Copying WeAreDevs API DLL to output directory"
+    )
+endif()
+
+# Create scripts directory in output
+add_custom_command(TARGET ApexExecutor POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+    $<TARGET_FILE_DIR:ApexExecutor>/scripts
+    COMMENT "Creating scripts directory"
+)
+
+# Copy example scripts
+if(EXISTS ${CMAKE_SOURCE_DIR}/examples)
+    add_custom_command(TARGET ApexExecutor POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/examples
+        $<TARGET_FILE_DIR:ApexExecutor>/scripts
+        COMMENT "Copying example scripts"
+    )
+endif()
+
+message(STATUS "Configuration complete!")
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
+message(STATUS "Output directory: ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+if(MINGW)
+    message(STATUS "Build system: MinGW/GCC")
+else()
+    message(STATUS "Build system: ${CMAKE_GENERATOR}")
+endif()
